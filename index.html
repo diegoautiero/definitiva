@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Smoke‑Free Saver</title>
+  <meta name="description" content="Risparmia smettendo di fumare e avanza verso l'acquisto del tuo premio." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56' fill='%23000'/%3E%3Cpath d='M192 84a44 44 0 0 0-72-34.1 44 44 0 0 0-72 34.1c0 48 72 96 72 96s72-48 72-96Z' fill='%23fff'/%3E%3C/svg%3E"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { height: 100%; }
+    .glass { backdrop-filter: blur(10px); background: rgba(255,255,255,0.2); }
+    .gradient-bg { background: radial-gradient(1200px 600px at 20% 0%, rgba(34,197,94,0.15), transparent 60%),
+                              radial-gradient(1000px 500px at 100% 20%, rgba(59,130,246,0.15), transparent 55%),
+                              linear-gradient(180deg, #0b0f17 0%, #0b0f17 40%, #0f172a 100%); }
+    .shadow-soft { box-shadow: 0 10px 30px rgba(0,0,0,0.25); }
+    .progress { transition: width .6s ease; }
+    .hidden-el { display: none; }
+    .input-like { width: 100%; border-radius: 0.75rem; background: rgba(255,255,255,0.8); color: #111827; padding: 0.5rem 1rem; outline: none; border: 0; box-shadow: inset 0 0 0 2px transparent; }
+    .input-like:focus { box-shadow: inset 0 0 0 2px rgba(52,211,153,1); }
+  </style>
+<link rel="manifest" href="manifest.webmanifest">
+<script>
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js").catch(()=>{});
+}
+</script>
+</head>
+<body class="gradient-bg text-white min-h-full">
+  <header class="sticky top-0 z-30 bg-black/30 backdrop-blur border-b border-white/10">
+    <div class="max-w-4xl mx-auto px-4 py-3 flex items-center justify-between">
+      <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">🚭 Smoke‑Free Saver</h1>
+      <div class="flex items-center gap-2">
+        <button id="openSettings" class="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 transition">Impostazioni</button>
+        <button id="resetAll" class="px-3 py-1.5 rounded-xl bg-red-500/80 hover:bg-red-500 transition" title="Cancella tutti i dati">Reset</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto p-4 space-y-6">
+    <!-- PRODUCT CARD -->
+    <section class="glass rounded-2xl shadow-soft p-4 sm:p-6 border border-white/10">
+      <div class="flex flex-col sm:flex-row gap-4">
+        <div class="w-full sm:w-48 shrink-0">
+          <div class="aspect-[4/3] w-full overflow-hidden rounded-2xl bg-white/10 border border-white/10 flex items-center justify-center">
+            <img id="productImg" alt="Foto prodotto" class="w-full h-full object-cover hidden"/>
+            <div id="imgPlaceholder" class="text-center text-white/70 px-3">Nessuna foto. Caricala in <span class="underline">Impostazioni</span>.</div>
+          </div>
+        </div>
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <h2 id="productName" class="text-lg font-medium">—</h2>
+            <div class="text-white/70">Obiettivo</div>
+            <div class="mt-2 flex items-center gap-2">
+              <span class="text-2xl font-semibold" id="targetPrice">€0,00</span>
+              <a id="productLink" href="#" target="_blank" class="text-emerald-300 hover:text-emerald-200 hidden">Apri link</a>
+            </div>
+          </div>
+          <div>
+            <div class="text-white/70">Risparmi finora</div>
+            <div class="text-3xl font-extrabold" id="savings">€0,00</div>
+            <div class="text-white/60">Sigarette evitate: <span id="avoided">0.0</span></div>
+          </div>
+          <div class="sm:col-span-2">
+            <div class="h-3 w-full bg-white/10 rounded-xl overflow-hidden border border-white/10">
+              <div id="progressBar" class="h-full w-0 bg-emerald-400 progress"></div>
+            </div>
+            <div class="mt-2 flex items-center justify-between text-sm text-white/70">
+              <div>Avanzamento: <span id="progressPct">0%</span></div>
+              <div id="eta" class="text-white/60">ETA: —</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- STATS & ACTIONS -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="glass rounded-2xl shadow-soft p-4 border border-white/10">
+        <div class="text-white/70">Giorni dal via</div>
+        <div class="text-2xl font-bold" id="days">0.0</div>
+      </div>
+      <div class="glass rounded-2xl shadow-soft p-4 border border-white/10">
+        <div class="text-white/70">Pace attuale (€/giorno)</div>
+        <div class="text-2xl font-bold" id="pace">€0,00</div>
+      </div>
+      <div class="glass rounded-2xl shadow-soft p-4 border border-white/10">
+        <div class="text-white/70">Costo per sigaretta</div>
+        <div class="text-2xl font-bold" id="perCig">€0,00</div>
+      </div>
+    </section>
+
+    <section class="glass rounded-2xl shadow-soft p-4 border border-white/10">
+      <h3 class="font-semibold mb-3">Azioni</h3>
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="smokedBtn" class="px-4 py-2 rounded-xl bg-rose-500/90 hover:bg-rose-500 transition">Ho fumato adesso</button>
+        <button id="undoSmokeBtn" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 transition">Annulla ultima</button>
+        <button id="refreshBtn" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 transition">Aggiorna adesso</button>
+      </div>
+      <p class="text-sm text-white/60 mt-2">Suggerimento: non devi premere nulla quando <em>non</em> fumi. L'app calcola in automatico le sigarette evitate rispetto alla tua media giornaliera. Premi solo quando ne fumi una.</p>
+    </section>
+
+    <footer class="text-white/50 text-xs text-center py-8">Made with 💚 per aiutarti a smettere. I dati restano sul tuo dispositivo (localStorage).</footer>
+  </main>
+
+  <!-- SETTINGS MODAL -->
+  <dialog id="settingsModal" class="rounded-2xl p-0 backdrop:bg-black/50">
+    <form method="dialog" class="bg-slate-900 text-white w-[92vw] max-w-2xl max-h-[85vh] overflow-y-auto">
+      <div class="p-4 sm:p-6 border-b border-white/10 flex items-center justify-between sticky top-0 bg-slate-900/95 backdrop-blur">
+        <h2 class="text-lg font-semibold">Impostazioni</h2>
+        <button class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20">Chiudi</button>
+      </div>
+      <div class="p-4 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="sm:col-span-2">
+          <h3 class="font-medium mb-2">Target</h3>
+          <label class="block text-sm mb-1 text-white/80">Nome prodotto</label>
+          <input id="inName" class="input-like" placeholder="Es. AirPods, borsa, corso online…"/>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3">
+            <div class="sm:col-span-2">
+              <label class="block text-sm mb-1 text-white/80">Link prodotto (Amazon o altro) – opzionale</label>
+              <input id="inUrl" class="input-like" placeholder="https://…"/>
+            </div>
+            <div>
+              <label class="block text-sm mb-1 text-white/80">Prezzo obiettivo (€)</label>
+              <input id="inTarget" type="number" min="0" step="0.01" class="input-like" placeholder="199.99"/>
+            </div>
+          </div>
+          <div class="mt-3">
+            <label class="block text-sm mb-1 text-white/80">Foto prodotto (consigliata)</label>
+            <input id="inImg" type="file" accept="image/*" class="block w-full text-sm text-white/70 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-sm file:bg-emerald-500/90 file:text-white hover:file:bg-emerald-500"/>
+          </div>
+        </div>
+
+        <div class="sm:col-span-2 mt-4">
+          <h3 class="font-medium mb-2">Le tue abitudini (baseline)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-sm mb-1 text-white/80">Sigarette al giorno</label>
+              <input id="inCigsDay" type="number" min="0" step="0.1" class="input-like" placeholder="20"/>
+            </div>
+            <div>
+              <label class="block text-sm mb-1 text-white/80">Prezzo pacchetto (€)</label>
+              <input id="inPackPrice" type="number" min="0" step="0.01" class="input-like" placeholder="6.00"/>
+            </div>
+            <div>
+              <label class="block text-sm mb-1 text-white/80">Sigarette per pacchetto</label>
+              <input id="inPerPack" type="number" min="1" step="1" class="input-like" placeholder="20"/>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
+            <div>
+              <label class="block text-sm mb-1 text-white/80">Data/ora di inizio</label>
+              <input id="inStart" type="datetime-local" class="input-like"/>
+            </div>
+            <div class="flex items-end">
+              <button id="saveSettings" class="w-full px-4 py-2 rounded-xl bg-emerald-500/90 hover:bg-emerald-500 transition">Salva impostazioni</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    
+<div class="p-4 sm:p-6 border-t border-white/10 grid grid-cols-1 sm:grid-cols-3 gap-3">
+  <button id="exportBtn" class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25">Esporta backup</button>
+  <label class="px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-center cursor-pointer">
+    Importa backup
+    <input id="importInput" type="file" accept="application/json" class="hidden">
+  </label>
+  <button id="installBtn" class="px-4 py-2 rounded-xl bg-emerald-500/90 hover:bg-emerald-500">Installa come app</button>
+</div>
+</form>
+  </dialog>
+
+  <script>
+    const euroFmt = new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' });
+    const numFmt = new Intl.NumberFormat('it-IT', { maximumFractionDigits: 1 });
+    const byId = (id) => document.getElementById(id);
+    const now = () => Date.now();
+    const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+
+    function readData() {
+      const raw = localStorage.getItem('sfs_data');
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch { return null; }
+    }
+    function writeData(data) { localStorage.setItem('sfs_data', JSON.stringify(data)); }
+    function defaultData() {
+      return {
+        start: Date.now(),
+        cigsPerDay: 20,
+        packPrice: 6.00,
+        cigsPerPack: 20,
+        targetName: '',
+        targetPrice: 0,
+        targetUrl: '',
+        productImageDataUrl: '',
+        smokedEvents: []
+      };
+    }
+    function loadOrInit() {
+      let data = readData();
+      if (!data) { data = defaultData(); writeData(data); }
+      return data;
+    }
+
+    function computeState(data) {
+      const msElapsed = now() - (data.start || now());
+      const days = msElapsed / 86400000;
+      const minutes = msElapsed / 60000;
+      const expectedCigs = (data.cigsPerDay || 0) * (minutes / 1440);
+      const smoked = (data.smokedEvents || []).length;
+      const avoided = Math.max(0, expectedCigs - smoked);
+      const perCig = (data.cigsPerPack > 0) ? (data.packPrice || 0) / data.cigsPerPack : 0;
+      const savings = avoided * perCig;
+      const pacePerDay = days > 0 ? (savings / days) : ((data.cigsPerDay || 0) * perCig);
+      const progress = (data.targetPrice > 0) ? clamp(savings / data.targetPrice, 0, 1) : 0;
+      const remaining = Math.max(0, (data.targetPrice || 0) - savings);
+      const etaDays = (pacePerDay > 0) ? (remaining / pacePerDay) : Infinity;
+      return { days, expectedCigs, smoked, avoided, perCig, savings, pacePerDay, progress, etaDays };
+    }
+
+    function formatETA(days) {
+      if (!isFinite(days)) return '—';
+      if (days < 1) {
+        const hours = Math.round(days * 24);
+        return hours <= 1 ? '≈ 1 ora' : `≈ ${hours} ore`;
+      }
+      if (days < 7) {
+        const d = Math.round(days);
+        return d === 1 ? '≈ 1 giorno' : `≈ ${d} giorni`;
+      }
+      const weeks = days / 7;
+      if (weeks < 12) {
+        const w = Math.round(weeks);
+        return w === 1 ? '≈ 1 settimana' : `≈ ${w} settimane`;
+      }
+      const months = days / 30.4;
+      const m = Math.round(months);
+      return m === 1 ? '≈ 1 mese' : `≈ ${m} mesi`;
+    }
+
+    function updateUI() {
+      const data = loadOrInit();
+      const s = computeState(data);
+
+      byId('productName').textContent = data.targetName || 'Nessun obiettivo impostato';
+      byId('targetPrice').textContent = euroFmt.format(Number(data.targetPrice || 0));
+      if (data.targetUrl) { byId('productLink').classList.remove('hidden'); byId('productLink').href = data.targetUrl; }
+      else { byId('productLink').classList.add('hidden'); }
+
+      if (data.productImageDataUrl) {
+        byId('productImg').src = data.productImageDataUrl;
+        byId('productImg').classList.remove('hidden');
+        byId('imgPlaceholder').classList.add('hidden-el');
+      } else {
+        byId('productImg').classList.add('hidden');
+        byId('imgPlaceholder').classList.remove('hidden-el');
+      }
+
+      byId('savings').textContent = euroFmt.format(s.savings);
+      byId('avoided').textContent = numFmt.format(s.avoided);
+      byId('days').textContent = numFmt.format(s.days);
+      byId('pace').textContent = euroFmt.format(Math.max(0, s.pacePerDay));
+      byId('perCig').textContent = euroFmt.format(s.perCig);
+
+      const pct = Math.round(s.progress * 100);
+      byId('progressBar').style.width = pct + '%';
+      byId('progressPct').textContent = pct + '%';
+      byId('eta').textContent = (s.etaDays === Infinity || isNaN(s.etaDays)) ? 'ETA: —' : ('ETA: ' + formatETA(s.etaDays));
+    }
+
+    function openSettingsPrefill() {
+      const data = loadOrInit();
+      byId('inName').value = data.targetName || '';
+      byId('inUrl').value = data.targetUrl || '';
+      byId('inTarget').value = data.targetPrice || '';
+      byId('inCigsDay').value = data.cigsPerDay || 20;
+      byId('inPackPrice').value = data.packPrice || 6.0;
+      byId('inPerPack').value = data.cigsPerPack || 20;
+      const dt = new Date(data.start || Date.now());
+      byId('inStart').value = new Date(dt.getTime() - dt.getTimezoneOffset()*60000).toISOString().slice(0,16);
+      byId('settingsModal').showModal();
+    }
+
+    function handleImageInput(file) {
+      if (!file) return Promise.resolve('');
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function saveSettingsFromModal(ev) {
+      ev.preventDefault();
+      const data = loadOrInit();
+      const name = byId('inName').value.trim();
+      const url = byId('inUrl').value.trim();
+      const target = parseFloat(byId('inTarget').value) || 0;
+      const cigsDay = parseFloat(byId('inCigsDay').value) || 0;
+      const packPrice = parseFloat(byId('inPackPrice').value) || 0;
+      const perPack = parseInt(byId('inPerPack').value) || 20;
+      const startVal = byId('inStart').value;
+      const start = startVal ? new Date(startVal).getTime() : Date.now();
+      const imgFile = byId('inImg').files[0];
+      let imgData = (loadOrInit().productImageDataUrl || '');
+      if (imgFile) imgData = await handleImageInput(imgFile);
+
+      const updated = { ...loadOrInit(), targetName: name, targetUrl: url, targetPrice: target,
+        cigsPerDay: cigsDay, packPrice: packPrice, cigsPerPack: perPack, start: start,
+        productImageDataUrl: imgData };
+      writeData(updated);
+      byId('settingsModal').close();
+      updateUI();
+    }
+
+    function addSmokedEvent() {
+      const data = loadOrInit();
+      data.smokedEvents = data.smokedEvents || [];
+      data.smokedEvents.push(Date.now());
+      writeData(data);
+      updateUI();
+    }
+    function undoLastSmoke() {
+      const data = loadOrInit();
+      data.smokedEvents = data.smokedEvents || [];
+      data.smokedEvents.pop();
+      writeData(data);
+      updateUI();
+    }
+    function hardReset() {
+      if (!confirm('Sei sicuro di voler cancellare TUTTI i dati?')) return;
+      localStorage.removeItem('sfs_data');
+      updateUI();
+      openSettingsPrefill();
+    }
+
+    function boot() {
+      document.getElementById('openSettings').addEventListener('click', openSettingsPrefill);
+      document.getElementById('saveSettings').addEventListener('click', saveSettingsFromModal);
+      document.getElementById('smokedBtn').addEventListener('click', addSmokedEvent);
+      document.getElementById('undoSmokeBtn').addEventListener('click', undoLastSmoke);
+      document.getElementById('refreshBtn').addEventListener('click', updateUI);
+      document.getElementById('resetAll').addEventListener('click', hardReset);
+      const data = loadOrInit(); writeData(data); updateUI();
+      if (!data.targetName || !data.targetPrice) setTimeout(openSettingsPrefill, 300);
+      setInterval(updateUI, 60000);
+    }
+    
+
+// Backup/Restore
+function exportBackup() {
+  const data = readData() || defaultData();
+  const blob = new Blob([JSON.stringify(data, null, 2)], {type: 'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'smokefree-backup.json';
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function importBackup(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      writeData(obj);
+      updateUI();
+      alert('Backup importato con successo!');
+    } catch(e) {
+      alert('File non valido.');
+    }
+  };
+  reader.readAsText(file);
+}
+
+// PWA install prompt
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+});
+function askInstall() {
+  if (deferredPrompt) {
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.finally(() => deferredPrompt = null);
+  } else {
+    alert('Su iPhone: Condividi → "Aggiungi a Home". Su Android/Chrome apparirà un banner di installazione.');
+  }
+}
+
+
+document.getElementById('exportBtn').addEventListener('click', exportBackup);
+document.getElementById('importInput').addEventListener('change', (e) => importBackup(e.target.files[0]));
+document.getElementById('installBtn').addEventListener('click', askInstall);
+
+document.addEventListener('DOMContentLoaded', boot);
+  </script>
+</body>
+</html>
